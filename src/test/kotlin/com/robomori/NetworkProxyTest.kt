@@ -235,7 +235,7 @@ class NetworkProxyTest {
     }
 
     @Test fun `reads the site a TLS greeting names`() {
-        val server = java.net.ServerSocket(0).also(closing::add)
+        val server = java.net.ServerSocket(0, 50, java.net.InetAddress.getLoopbackAddress()).also(closing::add)
         val client = Thread {
             runCatching {
                 val socket = SSLContext.getDefault().socketFactory.createSocket("127.0.0.1", server.localPort) as SSLSocket

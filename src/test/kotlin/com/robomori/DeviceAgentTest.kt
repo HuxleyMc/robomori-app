@@ -2,21 +2,27 @@ package com.robomori
 
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.Timeout
 import org.junit.jupiter.api.io.TempDir
 import java.io.DataInputStream
 import java.io.DataOutputStream
 import java.io.File
+import java.net.InetAddress
 import java.net.ServerSocket
 import java.net.Socket
 import kotlin.concurrent.thread
 import kotlin.test.*
 
+// A connection nobody answers would otherwise wait out every retry of the agent's 60-second timeout.
+@Timeout(30)
 class DeviceAgentTest {
     @TempDir lateinit var root: File
 
     /** Stands in for the agent on the device: answers version with [version] and echoes other commands. */
     private inner class FakeAgent(var version: String) : AutoCloseable {
-        val server = ServerSocket(0)
+        // Bound to loopback, not every address: on macOS a listener on all addresses can share its port with another
+        // test's listener on 127.0.0.1, which then takes this agent's connections and never answers.
+        val server = ServerSocket(0, 50, InetAddress.getLoopbackAddress())
         val requests = mutableListOf<List<String>>()
         init {
             thread(isDaemon = true) {
@@ -39,7 +45,7 @@ class DeviceAgentTest {
                 output.writeByte(status); output.writeInt(answer.length); output.write(answer.encodeToByteArray()); output.flush()
             }
         }
-        fun connect() = Socket("127.0.0.1", server.localPort)
+        fun connect() = Socket(server.inetAddress, server.localPort)
         override fun close() = server.close()
     }
 
