@@ -153,7 +153,7 @@ class ProcessExecutor(private val logs: AppLogs = AppLogs()) : CommandExecutor {
             process.outputStream.bufferedWriter().use { if (command.input != null) it.write(command.input) }
             while (!process.waitFor(100, java.util.concurrent.TimeUnit.MILLISECONDS)) {
                 if (cancelled.get() || Thread.currentThread().isInterrupted) {
-                    stopProcessTree(process)
+                    stop(process, command.executable)
                     throw CancellationException("Operation cancelled.")
                 }
             }
@@ -161,7 +161,16 @@ class ProcessExecutor(private val logs: AppLogs = AppLogs()) : CommandExecutor {
             val result = synchronized(text) { text.toString() }
             if (process.exitValue() != 0) throw AndroidCommandException(result, process.exitValue())
             return result
-        } finally { if (process.isAlive) stopProcessTree(process) }
+        } finally { if (process.isAlive) stop(process, command.executable) }
+    }
+
+    private fun stop(process: Process, executable: File) {
+        // An adb command that found no adb server started one, which runs as its child. Ending it with the command
+        // would cut every device off from adb, and the next command would start it again.
+        if (executable.nameWithoutExtension.equals("adb", ignoreCase = true)) {
+            process.destroy()
+            if (!process.waitFor(1, java.util.concurrent.TimeUnit.SECONDS)) process.destroyForcibly()
+        } else stopProcessTree(process)
     }
 
     private fun stopProcessTree(process: Process) {
@@ -375,6 +384,7 @@ class AndroidService(val settings: AppSettings, private val executor: CommandExe
         require(!unsupportedPlatform(device.config)) { "This emulator platform is not supported." }
         toolchain.requireTools("emulator", "adb"); requireAvdStorage()
         require(!device.missingStorage) { "${device.displayName} has unavailable storage. Connect its drive before launching." }
+        requireNotRunningElsewhere(device)
         val grpcPort = java.net.ServerSocket(0, 0, java.net.InetAddress.getLoopbackAddress()).use { it.localPort }
         val ram = lightenRam(device)
         val frameUpdated = updateFrame(device)
@@ -389,6 +399,26 @@ class AndroidService(val settings: AppSettings, private val executor: CommandExe
         args += hostMediaArgs(device.config, media, hostCameras())
         command(toolchain.emulator, args, detached = true, log = "emulator-${device.name}")
         if (media.microphone != null) startMicrophoneForwarder()
+    }
+    /**
+     * Fails when an emulator, started by Robomori or another program, already runs [device], even one adb can't reach:
+     * a second one would stop with "Running multiple emulators with the same AVD". Android Studio checks the same way.
+     * A lock left by an emulator that crashed is deleted, so it can start again.
+     */
+    private fun requireNotRunningElsewhere(device: Device) {
+        val pid = emulatorPid(device) ?: return
+        check(ProcessHandle.of(pid).map { !it.isAlive }.orElse(true)) {
+            "${device.displayName} is already running as process $pid. Close it where it was started, or end that process, then try again."
+        }
+        emulatorLockFiles(device).forEach { it.delete() }
+    }
+    /** The process ID an emulator running [device] wrote into its lock file, or null when none holds it. */
+    private fun emulatorPid(device: Device): Long? = emulatorLockFiles(device).firstNotNullOfOrNull { file ->
+        runCatching { file.readText().substringBefore('\u0000').trim().toLongOrNull() }.getOrNull()?.takeIf { it > 0 }
+    }
+    /** The files emulators keep their process ID in: a file on macOS and Linux, a `pid` file in a folder of that name on Windows. */
+    private fun emulatorLockFiles(device: Device): List<File> = listOf("hardware-qemu.ini.lock", "userdata-qemu.img.lock").map { name ->
+        File(device.directory, name).let { if (HostOs.detect() == HostOs.WINDOWS) File(it, "pid") else it }
     }
     /** Starts the background process that feeds the chosen microphone to emulators. It ends itself once idle. */
     fun startMicrophoneForwarder() {
@@ -668,8 +698,18 @@ class AndroidService(val settings: AppSettings, private val executor: CommandExe
         toolchain.tools.forEach { (name, file) -> appendLine("$name: ${if(file.canExecute()) "available" else "missing"} ($file)") }
         appendLine("System images: ${File(toolchain.root, "system-images").canonicalPath}")
         appendLine("Emulators: ${devices().joinToString { it.name }}")
+        appendLine("Running emulators: ${devices().mapNotNull { device -> emulatorPid(device)?.takeIf { ProcessHandle.of(it).map(ProcessHandle::isAlive).orElse(false) }?.let { "${device.name} (process $it)" } }.joinToString().ifEmpty { "none" }}")
+        appendLine("adb devices: ${runCatching { command(toolchain.adb, listOf("devices")).trim() }.getOrElse { it.message }}")
+        adbServerLog()?.let { log ->
+            appendLine("adb server log (${log.path}), last lines:")
+            runCatching { log.readLines().takeLast(60) }.getOrDefault(emptyList()).forEach(::appendLine)
+        }
     }
 }
+
+/** The adb server's own log, which tells why it stopped or which adb started it: adb.log on Windows, adb.<uid>.log elsewhere. */
+private fun adbServerLog(): File? = File(System.getProperty("java.io.tmpdir")).listFiles().orEmpty()
+    .filter { it.isFile && Regex("adb(\\.\\d+)?\\.log").matches(it.name) }.maxByOrNull { it.lastModified() }
 
 internal fun inputDisplayRotation(dump: String): Int? =
     Regex("Viewport INTERNAL: displayId=0,.*?orientation=([0-3])(?:,|\\s)")
