@@ -418,10 +418,14 @@ private fun licenseUpdatesText(license: AppLicense): String {
     val message = license.message.takeIf { license.working || license.messageIsError }.orEmpty()
     val messageStyle = RobomoriTheme.typography.body
     val messageHeight = with(androidx.compose.ui.platform.LocalDensity.current) { messageStyle.lineHeight.toDp() }
-    com.robomori.components.Tooltip(message, modifier, enabled = message.isNotEmpty()) {
-        Text(message, modifier = Modifier.fillMaxWidth().height(messageHeight).testTag("LicenseMessage"), textAlign = textAlign,
-            color = if (license.messageIsError) RobomoriTheme.colors.danger else RobomoriTheme.colors.textSecondary,
-            style = messageStyle, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+    // The tooltip wraps its content in its own layout, which would hide a caller's weight from the row. Without it, the
+    // message fills the row and squeezes the Activate button beside it to nothing.
+    Box(modifier) {
+        com.robomori.components.Tooltip(message, Modifier.fillMaxWidth(), enabled = message.isNotEmpty()) {
+            Text(message, modifier = Modifier.fillMaxWidth().height(messageHeight).testTag("LicenseMessage"), textAlign = textAlign,
+                color = if (license.messageIsError) RobomoriTheme.colors.danger else RobomoriTheme.colors.textSecondary,
+                style = messageStyle, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+        }
     }
 }
 
