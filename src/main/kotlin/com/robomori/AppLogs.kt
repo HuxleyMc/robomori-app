@@ -40,6 +40,14 @@ class AppLogs(
         }
     }
 
+    /**
+     * Adds one line for a network request that failed: what Robomori tried, then each cause, such as a timeout, a
+     * refused connection, a proxy or a certificate the computer doesn't trust. No stack trace, as requests retried in
+     * the background while offline would otherwise fill the log.
+     */
+    fun recordNetworkFailure(what: String, failure: Throwable) =
+        record("Network: $what failed: ${generateSequence(failure) { it.cause }.take(5).joinToString(" ← ")}")
+
     /** Zips every log, plus [diagnostics] about this computer, into [target]. */
     fun export(target: File, diagnostics: String) {
         val logs = folder.listFiles().orEmpty().filter(File::isFile).sortedBy(File::getName)
@@ -56,9 +64,17 @@ class AppLogs(
     }
 
     companion object {
+        /** Where failed network requests are recorded: set when the app or command line starts, and unset in tests. */
+        @Volatile internal var network: AppLogs? = null
+
         const val APP_LOG = "robomori.log"
         private const val OLD_APP_LOG = "robomori.old.log"
         private val fileTime = DateTimeFormatter.ofPattern("yyyy-MM-dd_HH-mm-ss-SSS")
         private val lineTime = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss.SSS")
     }
 }
+
+/** Runs a network [request], recording in the app's log what failed and why before passing the failure on. */
+internal inline fun <T> loggingNetworkFailure(what: String, request: () -> T): T = try { request() }
+    catch (e: java.util.concurrent.CancellationException) { throw e }
+    catch (e: Exception) { AppLogs.network?.recordNetworkFailure(what, e); throw e }

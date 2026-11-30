@@ -87,12 +87,12 @@ private fun imageFootprint(image: SystemImage): ImageFootprint {
     return footprintCache.getOrPut(archive) {
         // Read only ZIP directory metadata, without downloading the image itself.
         val client = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(10)).followRedirects(HttpClient.Redirect.NORMAL).build()
-        fun range(start: Long, end: Long): ByteArray {
+        fun range(start: Long, end: Long): ByteArray = loggingNetworkFailure("GET ${archive.uri} (bytes $start-$end)") {
             require(end >= start && end-start < 4 * 1024 * 1024) { "Image archive metadata is too large to read." }
             val request = HttpRequest.newBuilder(archive.uri).timeout(Duration.ofSeconds(20))
                 .header("Range", "bytes=$start-$end").header("Accept-Encoding", "identity").GET().build()
             val response = client.send(request, HttpResponse.BodyHandlers.ofInputStream())
-            return response.body().use { stream ->
+            response.body().use { stream ->
                 check(response.statusCode() == 206) { "Could not check unpacked image size. The download server did not provide archive metadata." }
                 val bytes = stream.readNBytes((end-start+1).toInt()+1)
                 check(bytes.size.toLong() == end-start+1) { "Incomplete image archive metadata." }

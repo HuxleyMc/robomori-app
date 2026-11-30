@@ -23,7 +23,9 @@ internal const val LICENSE_PUBLIC_KEY = "0EBwSuYuIW0hRaBXAF/aQ6vc2usFCZYwEGiQhAJ
 /** How long Robomori works without a license. */
 internal const val TRIAL_DAYS = 7L
 
-internal class LicenseServiceException(val statusCode: Int) : IllegalStateException()
+/** The license service answered with [statusCode], and with the reason it gave, if any, as the message. */
+internal class LicenseServiceException(val statusCode: Int, reason: String? = null) :
+    IllegalStateException("HTTP $statusCode" + reason?.let { ": $it" }.orEmpty())
 
 sealed interface LicenseOperation {
     data object Idle : LicenseOperation
@@ -63,6 +65,11 @@ internal fun atomicWrite(file: File, text: String) {
 }
 
 internal suspend fun licenseRequest(path: String, input: JsonObject, origin: String = licenseOrigin): JsonObject = withContext(Dispatchers.IO) {
+    // The URL only: the request body holds the license key.
+    loggingNetworkFailure("POST $origin$path") { sendLicenseRequest(path, input, origin) }
+}
+
+private fun sendLicenseRequest(path: String, input: JsonObject, origin: String): JsonObject {
     val client = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(10)).build()
     val request = HttpRequest.newBuilder(URI("$origin$path")).timeout(Duration.ofSeconds(30))
         .header("Content-Type", "application/json").header("User-Agent", "Robomori/$APP_DISPLAY_VERSION")
@@ -71,9 +78,10 @@ internal suspend fun licenseRequest(path: String, input: JsonObject, origin: Str
     val bytes = response.body().use { it.readNBytes(65537) }
     check(bytes.size <= 65536) { "The server response was too large. Please try again later." }
     if (response.statusCode() !in 200..299) {
-        throw LicenseServiceException(response.statusCode())
+        val reason = runCatching { Json.parseToJsonElement(bytes.toString(Charsets.UTF_8)).jsonObject["error"]?.jsonPrimitive?.content }.getOrNull()
+        throw LicenseServiceException(response.statusCode(), reason)
     }
-    Json.parseToJsonElement(bytes.toString(Charsets.UTF_8)).jsonObject
+    return Json.parseToJsonElement(bytes.toString(Charsets.UTF_8)).jsonObject
 }
 
 class AppLicense internal constructor(private val scope: CoroutineScope, directory: File = licenseDirectory,

@@ -53,6 +53,7 @@ fun main(args: Array<String>) {
         return
     }
     if (args.toList() == forwardMicrophoneArguments) { forwardMicrophoneInBackground(); kotlin.system.exitProcess(0) }
+    if (!AotRuntime.isTraining()) AppLogs.network = AppLogs()
     // The command line returns before the hook below: emulators it starts keep running after it exits.
     if (args.firstOrNull() == CLI_ARGUMENT) kotlin.system.exitProcess(Cli().run(args.drop(1)))
     // Emulators live only as long as the app: quitting it, or the system ending it, stops them all. A crash leaves them

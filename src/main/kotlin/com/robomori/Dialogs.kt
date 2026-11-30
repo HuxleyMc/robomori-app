@@ -411,22 +411,18 @@ private fun licenseUpdatesText(license: AppLicense): String {
     }
 }
 
-/** One fixed-height line for progress and errors, so they don't shift the buttons. Success shows as the page changing state. */
-@OptIn(ExperimentalFoundationApi::class)
+/**
+ * Progress and errors, in a fixed height of two lines so they don't shift the buttons, and so the longest error fits
+ * the narrow activation dialog. Success shows as the page changing state.
+ */
 @Composable internal fun LicenseMessage(license: AppLicense, modifier: Modifier = Modifier.fillMaxWidth(),
                                        textAlign: androidx.compose.ui.text.style.TextAlign = androidx.compose.ui.text.style.TextAlign.Start) {
     val message = license.message.takeIf { license.working || license.messageIsError }.orEmpty()
     val messageStyle = RobomoriTheme.typography.body
-    val messageHeight = with(androidx.compose.ui.platform.LocalDensity.current) { messageStyle.lineHeight.toDp() }
-    // The tooltip wraps its content in its own layout, which would hide a caller's weight from the row. Without it, the
-    // message fills the row and squeezes the Activate button beside it to nothing.
-    Box(modifier) {
-        com.robomori.components.Tooltip(message, Modifier.fillMaxWidth(), enabled = message.isNotEmpty()) {
-            Text(message, modifier = Modifier.fillMaxWidth().height(messageHeight).testTag("LicenseMessage"), textAlign = textAlign,
-                color = if (license.messageIsError) RobomoriTheme.colors.danger else RobomoriTheme.colors.textSecondary,
-                style = messageStyle, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
-        }
-    }
+    val messageHeight = with(androidx.compose.ui.platform.LocalDensity.current) { messageStyle.lineHeight.toDp() * 2 }
+    Text(message, modifier = modifier.height(messageHeight).wrapContentHeight().testTag("LicenseMessage"), textAlign = textAlign,
+        color = if (license.messageIsError) RobomoriTheme.colors.danger else RobomoriTheme.colors.textSecondary,
+        style = messageStyle, maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
 }
 
 @Composable fun UpdatesPage(state: AppState) {

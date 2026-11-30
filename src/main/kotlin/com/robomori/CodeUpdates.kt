@@ -19,7 +19,12 @@ class CodeUpdates internal constructor(private val scope: CoroutineScope,
         if (checking) return
         checking = true
         scope.launch {
-            try { readyPatch = withContext(Dispatchers.IO) { runCatching(download); runCatching(ready).getOrNull() } }
+            try {
+                readyPatch = withContext(Dispatchers.IO) {
+                    runCatching { loggingNetworkFailure("Code update download", download) }
+                    runCatching(ready).getOrNull()
+                }
+            }
             finally { checking = false }
         }
     }

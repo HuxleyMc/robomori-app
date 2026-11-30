@@ -28,33 +28,35 @@ internal fun downloadImageArchive(archive: ImageArchive, sdk: File, cancelled: A
     val directory = Files.createTempDirectory(sdk.toPath(), ".robomori-download-").toFile()
     val result = DownloadedImage(File(directory, "image.zip"), archive.uri.toString())
     try {
-        val request = HttpRequest.newBuilder(archive.uri).timeout(Duration.ofHours(2)).GET().build()
-        val response = archiveHttpClient.send(request, HttpResponse.BodyHandlers.ofInputStream())
-        response.body().use { input ->
-            check(response.statusCode() == 200) { "Could not download this Android image (HTTP ${response.statusCode()}). Try again." }
-            val digest = MessageDigest.getInstance(archive.checksumType)
-            var received = 0L
-            var lastPercent = -1
-            result.file.outputStream().buffered().use { output ->
-                val buffer = ByteArray(128 * 1024)
-                while (true) {
-                    if (cancelled.get() || Thread.currentThread().isInterrupted) throw CancellationException()
-                    val count = input.read(buffer)
-                    if (count < 0) break
-                    received += count
-                    check(received <= archive.size) { "The Android image download exceeded its expected size. Try again." }
-                    output.write(buffer, 0, count)
-                    digest.update(buffer, 0, count)
-                    val percent = (received * 100 / archive.size).toInt()
-                    if (percent != lastPercent) {
-                        lastPercent = percent
-                        progress(DownloadProgress(percent))
+        loggingNetworkFailure("GET ${archive.uri}") {
+            val request = HttpRequest.newBuilder(archive.uri).timeout(Duration.ofHours(2)).GET().build()
+            val response = archiveHttpClient.send(request, HttpResponse.BodyHandlers.ofInputStream())
+            response.body().use { input ->
+                check(response.statusCode() == 200) { "Could not download this Android image (HTTP ${response.statusCode()}). Try again." }
+                val digest = MessageDigest.getInstance(archive.checksumType)
+                var received = 0L
+                var lastPercent = -1
+                result.file.outputStream().buffered().use { output ->
+                    val buffer = ByteArray(128 * 1024)
+                    while (true) {
+                        if (cancelled.get() || Thread.currentThread().isInterrupted) throw CancellationException()
+                        val count = input.read(buffer)
+                        if (count < 0) break
+                        received += count
+                        check(received <= archive.size) { "The Android image download exceeded its expected size. Try again." }
+                        output.write(buffer, 0, count)
+                        digest.update(buffer, 0, count)
+                        val percent = (received * 100 / archive.size).toInt()
+                        if (percent != lastPercent) {
+                            lastPercent = percent
+                            progress(DownloadProgress(percent))
+                        }
                     }
                 }
+                check(received == archive.size) { "The Android image download was interrupted. Try again." }
+                val checksum = digest.digest().joinToString("") { "%02x".format(it) }
+                check(checksum.equals(archive.checksum, ignoreCase = true)) { "The Android image download could not be verified. Try again." }
             }
-            check(received == archive.size) { "The Android image download was interrupted. Try again." }
-            val checksum = digest.digest().joinToString("") { "%02x".format(it) }
-            check(checksum.equals(archive.checksum, ignoreCase = true)) { "The Android image download could not be verified. Try again." }
         }
         return result
     } catch (e: Exception) { result.close(); throw e }

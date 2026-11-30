@@ -139,14 +139,17 @@ class AppUpdates internal constructor(private val scope: CoroutineScope, private
                 require(baseUrl.startsWith("https://downloads.robomori.com/releases/"))
                 val updater = updaterFactory(baseUrl, receipt != null)
                 this@AppUpdates.updater = updater
-                when (val result = updater.check()) {
+                when (val result = loggingNetworkFailure("Update check at $baseUrl") { updater.check() }) {
                     is UpdateResult.Available -> {
                         require(result.info.version == release.getValue("version").jsonPrimitive.content)
                         if (receipt != license.receipt) return@launch
                         state = AppUpdateState.Offered(result.info)
                     }
                     is UpdateResult.NotAvailable -> state = AppUpdateState.Current
-                    is UpdateResult.Error -> state = AppUpdateState.CheckFailed()
+                    is UpdateResult.Error -> {
+                        AppLogs.network?.recordNetworkFailure("Update check at $baseUrl", result.exception)
+                        state = AppUpdateState.CheckFailed()
+                    }
                 }
             } catch (e: CancellationException) { throw e }
             catch (e: Exception) { state = AppUpdateState.CheckFailed(e) }
@@ -166,11 +169,13 @@ class AppUpdates internal constructor(private val scope: CoroutineScope, private
         scope.launch {
             var verifiedFile: File? = null
             try {
-                updater.download(info).collect { progress ->
-                    state = AppUpdateState.Downloading(info, progress.percent)
-                    progress.file?.let {
-                        if (checkedReceipt == license.receipt) {
-                            verifiedFile = it
+                loggingNetworkFailure("Download of Robomori ${info.version}") {
+                    updater.download(info).collect { progress ->
+                        state = AppUpdateState.Downloading(info, progress.percent)
+                        progress.file?.let {
+                            if (checkedReceipt == license.receipt) {
+                                verifiedFile = it
+                            }
                         }
                     }
                 }

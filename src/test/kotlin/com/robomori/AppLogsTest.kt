@@ -44,6 +44,14 @@ class AppLogsTest {
         assertContains(File(root, "logs/robomori.log").readText(), "java.lang.IllegalStateException: no hypervisor")
     }
 
+    @Test fun `records a failed request on one line with every cause and no stack trace`() {
+        logs().recordNetworkFailure("POST https://licenses.example/api/v1/activate",
+            java.io.IOException("Request failed", java.net.ConnectException("Connection refused")))
+        assertEquals("2026-11-27 10:00:00.000 Network: POST https://licenses.example/api/v1/activate failed: " +
+            "java.io.IOException: Request failed ← java.net.ConnectException: Connection refused\n",
+            File(root, "logs/robomori.log").readText())
+    }
+
     @Test fun `exports every log and the diagnostics into one zip`() {
         val logs = logs()
         logs.record("failure")
@@ -54,6 +62,50 @@ class AppLogsTest {
             assertEquals(setOf("diagnostics.txt", "robomori.log", "emulator-Pixel-2026-11-27_10-00-01-000.log"), zip.entries().toList().map { it.name }.toSet())
             assertEquals("Robomori 1.10.2", zip.getInputStream(zip.getEntry("diagnostics.txt")).reader().readText())
         }
+    }
+}
+
+class NetworkFailureLogTest {
+    @TempDir lateinit var root: File
+    private val log get() = File(root, "logs/robomori.log").readText()
+
+    private fun <T> logging(block: () -> T): T {
+        AppLogs.network = AppLogs(File(root, "logs"))
+        try { return block() } finally { AppLogs.network = null }
+    }
+
+    @Test fun `a license request the service refuses logs its address, status and reason, never the key`() {
+        val server = com.sun.net.httpserver.HttpServer.create(java.net.InetSocketAddress(java.net.InetAddress.getLoopbackAddress(), 0), 0)
+        server.createContext("/api/v1/activate") { exchange ->
+            val body = """{"error":"This license is invalid or has been revoked."}""".toByteArray()
+            exchange.sendResponseHeaders(403, body.size.toLong()); exchange.responseBody.use { it.write(body) }
+        }
+        server.start()
+        try {
+            val origin = "http://127.0.0.1:${server.address.port}"
+            val failure = logging {
+                assertFailsWith<LicenseServiceException> {
+                    kotlinx.coroutines.runBlocking {
+                        licenseRequest("/api/v1/activate", kotlinx.serialization.json.buildJsonObject { put("license_key", kotlinx.serialization.json.JsonPrimitive("LIC-SECRET")) }, origin)
+                    }
+                }
+            }
+            assertEquals(403, failure.statusCode)
+            assertContains(log, "Network: POST $origin/api/v1/activate failed: ")
+            assertContains(log, "HTTP 403: This license is invalid or has been revoked.")
+            assertFalse("LIC-SECRET" in log)
+        } finally { server.stop(0) }
+    }
+
+    @Test fun `a license request that cannot connect logs why`() {
+        val port = java.net.ServerSocket(0, 50, java.net.InetAddress.getLoopbackAddress()).use { it.localPort }
+        logging {
+            assertFails {
+                kotlinx.coroutines.runBlocking { licenseRequest("/api/v1/activate", kotlinx.serialization.json.JsonObject(emptyMap()), "http://127.0.0.1:$port") }
+            }
+        }
+        assertContains(log, "Network: POST http://127.0.0.1:$port/api/v1/activate failed: ")
+        assertContains(log, "java.net.ConnectException")
     }
 }
 
