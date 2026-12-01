@@ -55,7 +55,12 @@ fun main(args: Array<String>) {
     if (args.toList() == forwardMicrophoneArguments) { forwardMicrophoneInBackground(); kotlin.system.exitProcess(0) }
     if (!AotRuntime.isTraining()) AppLogs.network = AppLogs()
     // The command line returns before the hook below: emulators it starts keep running after it exits.
-    if (args.firstOrNull() == CLI_ARGUMENT) kotlin.system.exitProcess(Cli().run(args.drop(1)))
+    if (args.firstOrNull() == CLI_ARGUMENT) {
+        // Without a window, so drawing an image, such as to resize a screenshot, doesn't make macOS bring this process to
+        // the front and take focus from what the person is typing in.
+        System.setProperty("java.awt.headless", "true")
+        kotlin.system.exitProcess(Cli().run(args.drop(1)))
+    }
     // Emulators live only as long as the app: quitting it, or the system ending it, stops them all. A crash leaves them
     // running, as Robomori finds them again when it opens, and so does a development run, restarted as it's worked on.
     // Packaging's training run must leave the machine's emulators alone.
