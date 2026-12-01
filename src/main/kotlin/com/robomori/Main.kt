@@ -378,6 +378,9 @@ private fun handleMainWindowShortcut(event: KeyEvent, state: AppState, toggleSid
         AppDialog(state.showDemoDialog.takeIf { it }, onClose = { state.showDemoDialog = false }) {
             DemoDialog(state)
         }
+        AppDialog(state.showFeedbackDialog.takeIf { it }, onClose = { state.showFeedbackDialog = false }) {
+            FeedbackDialog(onClose = { state.showFeedbackDialog = false })
+        }
         AppDialog(state.renameDevice, onClose = { if (!state.busy) state.renameDevice = null }) { device ->
             RenameDeviceDialog(state, device)
         }
@@ -633,9 +636,7 @@ private fun DroppingFirstWhenNarrow(first: @Composable () -> Unit, titleRoom: Dp
                     Label(if (downloading != null) "Downloading update… ${downloading.percent}%" else "Update Robomori")
                 }
             }
-            Button(onClick = {
-                java.awt.Desktop.getDesktop().mail(java.net.URI("mailto", "$FEEDBACK_EMAIL?subject=$APP_NAME $APP_DISPLAY_VERSION feedback", null))
-            }, style = ButtonStyle.Outlined, modifier = Modifier.fillMaxWidth(), tag = "SendFeedback") { Label("Send feedback") }
+            Button(onClick = { state.showFeedbackDialog = true }, style = ButtonStyle.Outlined, modifier = Modifier.fillMaxWidth(), tag = "SendFeedback") { Label("Send feedback") }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(APP_NAME, style = RobomoriTheme.typography.body, fontWeight = androidx.compose.ui.text.font.FontWeight.Medium,
                     modifier = Modifier.testTag("SidebarAppName"))

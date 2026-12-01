@@ -479,7 +479,7 @@ class AppState(val scope: CoroutineScope, private val store: SettingsStore = Set
         }
     }
     val hasOpenDialog get() = showSettings || showCreate || renameDevice != null ||
-        deleteDevices.isNotEmpty() || wipeDataDevice != null || pendingMedia != null || showDemoDialog || showWelcome || connected.showConnect ||
+        deleteDevices.isNotEmpty() || wipeDataDevice != null || pendingMedia != null || showDemoDialog || showFeedbackDialog || showWelcome || connected.showConnect ||
         connected.renameTarget != null || connected.unpairTarget != null
     var showCreate by mutableStateOf(false)
     var createType by mutableStateOf(DeviceType.PHONE); private set
@@ -487,6 +487,7 @@ class AppState(val scope: CoroutineScope, private val store: SettingsStore = Set
     var deleteDevices by mutableStateOf(emptyList<Device>())
     var wipeDataDevice by mutableStateOf<Device?>(null)
     var showDemoDialog by mutableStateOf(false)
+    var showFeedbackDialog by mutableStateOf(false)
     var showWelcome by mutableStateOf(welcome?.pending == true); private set
 
     init {
@@ -881,6 +882,7 @@ class AppState(val scope: CoroutineScope, private val store: SettingsStore = Set
         graphics = next
         graphicsStore?.save(next)
     }
+
 
     private val graphicsCrashEvents = Channel<String>(Channel.BUFFERED)
     /** The names of emulators whose WebView just crashed on hardware graphics, the known Android 17 emulator bug. */

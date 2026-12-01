@@ -296,6 +296,23 @@ import kotlinx.coroutines.launch
     }
 }
 
+/** Shows the support address to copy, which works whether or not this computer has an email app set up. */
+@Composable internal fun FeedbackDialog(onClose: () -> Unit) {
+    var copied by remember { mutableStateOf(false) }
+    DialogScaffold("Send feedback", "FeedbackDialog", modifier = Modifier.sizeIn(maxWidth = 440.dp, maxHeight = 260.dp),
+        scrollableContent = false,
+        footer = {
+            Spacer(Modifier.weight(1f))
+            Button(onClick = {
+                java.awt.Toolkit.getDefaultToolkit().systemClipboard.setContents(java.awt.datatransfer.StringSelection(FEEDBACK_EMAIL), null)
+                copied = true
+            }, style = ButtonStyle.Secondary, tag = "CopyFeedbackEmail") { Label(if (copied) "Copied" else "Copy email") }
+            Button(onClick = onClose, style = ButtonStyle.Primary, tag = "CloseFeedbackDialog") { Label("Done") }
+        }) {
+        Label("We'd love to hear from you. Email your feedback, questions or bugs to $FEEDBACK_EMAIL.")
+    }
+}
+
 /** The upsell's pitch and guarantee, the same wherever the app asks for a license. */
 internal const val UpsellPitch = "Please consider buying a license to unlock all features."
 internal const val UpsellGuarantee = "30-day money back guarantee. No questions asked."
