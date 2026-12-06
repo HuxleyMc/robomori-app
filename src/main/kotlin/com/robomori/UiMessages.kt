@@ -59,6 +59,10 @@ internal val FailedOperation.message: String get() = when (this) {
     is FailedOperation.LoadPreset -> "Could not load the preset. ${reason ?: "Choose another file."}"
     is FailedOperation.ApplyPreset -> "Some preset settings could not be applied. ${reason ?: "Try loading the preset again."}"
     FailedOperation.RevealPresets -> "Could not open the presets folder. Try again."
+    is FailedOperation.SaveSetting -> when (setting) {
+        SavedSetting.Appearance -> "Could not save your appearance choice. It applies until Robomori quits."
+        SavedSetting.Graphics -> "Could not save the rendering method. It applies until Robomori quits."
+    }
 }
 
 internal val SettingsSaveResult.errorMessage: String? get() = when (this) {

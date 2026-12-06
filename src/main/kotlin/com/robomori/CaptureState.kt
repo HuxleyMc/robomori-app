@@ -39,7 +39,11 @@ sealed interface FailedOperation {
     data class LoadPreset(val reason: String?) : FailedOperation
     data class ApplyPreset(val reason: String?) : FailedOperation
     data object RevealPresets : FailedOperation
+    /** A choice made in Settings applies, but could not be saved for the next launch. */
+    data class SaveSetting(val setting: SavedSetting) : FailedOperation
 }
+
+enum class SavedSetting { Appearance, Graphics }
 
 /** Some devices in a batch failed. Carries their display names so the failure can name them. */
 internal class DevicesFailed(val devices: List<String>) : Exception("Failed for ${devices.joinToString()}.")

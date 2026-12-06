@@ -60,9 +60,10 @@ fun IconButtonGroup(modifier: Modifier = Modifier, contentPadding: Dp = 4.dp, el
  * so its rim is brighter on top and its fill a touch darker towards the bottom, with a soft highlight just inside the top
  * edge, and [shadow] under it when it has one.
  */
+@Composable
 private fun Modifier.raised(shadow: Shadow?): Modifier = this
     .then(if (shadow != null) Modifier.dropShadow(CircleShape, shadow) else Modifier)
-    .background(Brush.verticalGradient(listOf(Color.White, Color(0xFFF6F6F7))), CircleShape)
-    .innerShadow(CircleShape, Shadow(radius = 1.dp, color = Color.White, offset = DpOffset(0.dp, 1.dp)))
+    .background(Brush.verticalGradient(listOf(RobomoriTheme.colors.raisedTop, RobomoriTheme.colors.raisedBottom)), CircleShape)
+    .innerShadow(CircleShape, Shadow(radius = 1.dp, color = RobomoriTheme.colors.raisedHighlight, offset = DpOffset(0.dp, 1.dp)))
     .innerShadow(CircleShape, Shadow(radius = 3.dp, color = Color.Black, offset = DpOffset(0.dp, (-1).dp), alpha = 0.04f))
-    .border(1.dp, Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.05f), Color.Black.copy(alpha = 0.13f))), CircleShape)
+    .border(1.dp, Brush.verticalGradient(listOf(RobomoriTheme.colors.raisedRimTop, RobomoriTheme.colors.raisedRimBottom)), CircleShape)

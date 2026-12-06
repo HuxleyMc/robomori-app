@@ -79,7 +79,8 @@ fun main(args: Array<String>) {
     if (HostOs.detect() == HostOs.MAC) {
         System.setProperty("apple.laf.useScreenMenuBar", "true")
         System.setProperty("apple.awt.application.name", APP_NAME)
-        System.setProperty("apple.awt.application.appearance", "NSAppearanceNameAqua")
+        // Follows the system, so the app can tell when it's dark; each window then takes the appearance chosen in Settings.
+        System.setProperty("apple.awt.application.appearance", "system")
         // Packaging's training run starts as a background app, without a Dock icon or menu bar, so building a release
         // doesn't pop Robomori up on the Mac it's built on.
         if (AotRuntime.isTraining()) System.setProperty("apple.awt.UIElement", "true")
@@ -97,7 +98,7 @@ fun main(args: Array<String>) {
         var mainFront by remember { mutableIntStateOf(0) }
         val state = remember {
             val analytics = appAnalytics().also { trackLaunch(it) }
-            AppState(scope, catalogCache = SdkCatalogCache(), mediaStore = EmulatorMediaStore(), graphicsStore = EmulatorGraphicsStore(), welcome = WelcomeNotice(), shutterSound = ShutterSound.CameraClick,
+            AppState(scope, catalogCache = SdkCatalogCache(), mediaStore = EmulatorMediaStore(), graphicsStore = EmulatorGraphicsStore(), appearanceStore = AppearanceStore(), welcome = WelcomeNotice(), shutterSound = ShutterSound.CameraClick,
                 analytics = analytics, logs = AppLogs()).also {
                 it.keepCatalogFresh(); it.watchCameraUse(); it.watchGraphicsCrashes()
                 if (!AotRuntime.isTraining()) {
@@ -169,7 +170,7 @@ fun main(args: Array<String>) {
             ObserveWindowFocus(window, state)
             LaunchedEffect(mainFront) { if (mainFront > 0) { window.isMinimized = false; window.toFront(); window.requestFocus() } }
             configureTitleBar(window)
-            AppSurface {
+            AppSurface(state, window) {
                 App(state, topInset = topInset, drawerState = drawerState,
                     onOpenFocus = { showFocus(state.openFocus()) })
             }
@@ -223,7 +224,7 @@ fun main(args: Array<String>) {
                 window.keepFocusWindowOnScreen(windowState)
             }
         }
-        AppSurface {
+        AppSurface(state, window) {
             // Leaving focus returns to the main window, also when the app was started without it.
             FocusedDeviceWorkspace(state, focusDevice, topInset, alwaysOnTop, onAlwaysOnTopChange) { close(); onExpand() }
         }
@@ -233,8 +234,22 @@ fun main(args: Array<String>) {
 private fun WindowPosition.offset(step: Int): WindowPosition =
     if (this is WindowPosition.Absolute) WindowPosition(x + step.dp, y + step.dp) else this
 
-@Composable private fun AppSurface(content: @Composable () -> Unit) {
-    RobomoriTheme {
+@Composable private fun AppSurface(state: AppState, window: java.awt.Window, content: @Composable () -> Unit) {
+    val dark = state.appearance.isDark(isSystemInDarkTheme())
+    // The window's own parts, such as the traffic lights on a Mac, match the app.
+    LaunchedEffect(window, dark) {
+        if (window is javax.swing.RootPaneContainer) {
+            window.rootPane.putClientProperty("apple.awt.windowAppearance", if (dark) "NSAppearanceNameDarkAqua" else "NSAppearanceNameAqua")
+        }
+    }
+    RobomoriTheme(dark) {
+        // Painted behind Compose too, so a window doesn't flash white as it opens or while it's resized.
+        val background = RobomoriTheme.colors.windowBackground
+        SideEffect {
+            val color = java.awt.Color(background.toArgb(), true)
+            window.background = color
+            if (window is javax.swing.RootPaneContainer) window.contentPane.background = color
+        }
         FocusVisibilityProvider {
             DialogHost {
                 TooltipHost {

@@ -14,7 +14,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 import com.robomori.fonts.GoogleFonts
 
-/** The app's colors. The dark ones are used by the onboarding. */
+/** The app's colors, light and dark. The onboarding always uses the dark ones. */
 @Immutable
 data class RobomoriColors(
     val text: Color,
@@ -36,6 +36,16 @@ data class RobomoriColors(
     /** The empty part of a slider or progress bar, and a disabled control's border. */
     val controlTrack: Color,
     val panelBackground: Color,
+    /** Behind a window's main content, between its sidebars. */
+    val windowBackground: Color,
+    /** A raised capsule's fill, such as the app bar's button group: [raisedTop] at the top, lit from above, to [raisedBottom]. */
+    val raisedTop: Color,
+    val raisedBottom: Color,
+    /** The highlight just inside a raised capsule's top edge. */
+    val raisedHighlight: Color,
+    /** A raised capsule's outline, from [raisedRimTop] to [raisedRimBottom]: darker below in light, brighter above in dark. */
+    val raisedRimTop: Color,
+    val raisedRimBottom: Color,
     val shelfBackground: Color,
     val shelfBorder: Color,
     val deviceIconBackground: Color,
@@ -83,6 +93,12 @@ internal val LightColors = RobomoriColors(
     link = Color(0xFF315FBD),
     controlTrack = Color(0xFFDFE1E5),
     panelBackground = Color(0xFFF7F8FA),
+    windowBackground = Color(0xFFFFFFFF),
+    raisedTop = Color(0xFFFFFFFF),
+    raisedBottom = Color(0xFFF6F6F7),
+    raisedHighlight = Color(0xFFFFFFFF),
+    raisedRimTop = Color(0x0D000000),
+    raisedRimBottom = Color(0x21000000),
     shelfBackground = Color(0xFFF1F1F1),
     shelfBorder = Color(0xFFD6D6D6),
     deviceIconBackground = Color(0xFFE1E1E1),
@@ -124,6 +140,12 @@ internal val DarkColors = RobomoriColors(
     link = Color(0xFF548AF7),
     controlTrack = Color(0xFF43454A),
     panelBackground = Color(0xFF161619),
+    windowBackground = Color(0xFF19191C),
+    raisedTop = Color(0xFF34353B),
+    raisedBottom = Color(0xFF2C2D33),
+    raisedHighlight = Color(0x1FFFFFFF),
+    raisedRimTop = Color(0x24FFFFFF),
+    raisedRimBottom = Color(0x0FFFFFFF),
     shelfBackground = Color(0xFF1C1C20),
     shelfBorder = Color(0xFF2E2F36),
     deviceIconBackground = Color(0xFF2A2B31),

@@ -36,6 +36,8 @@ class AppState(val scope: CoroutineScope, private val store: SettingsStore = Set
                private val mediaStore: EmulatorMediaStore? = null,
                /** The graphics emulators start with; in memory only when absent, as in tests. */
                private val graphicsStore: EmulatorGraphicsStore? = null,
+               /** Whether the app is light or dark; in memory only when absent, as in tests. */
+               private val appearanceStore: AppearanceStore? = null,
                /** Heard when a screenshot is saved; silent when absent, as in tests. */
                private val shutterSound: ShutterSound = ShutterSound.None,
                /** Where failures are written for Export Logs; none keeps nothing, as in tests. */
@@ -880,7 +882,21 @@ class AppState(val scope: CoroutineScope, private val store: SettingsStore = Set
     var graphics by mutableStateOf(graphicsStore?.load() ?: EmulatorGraphics.Hardware); private set
     fun changeGraphics(next: EmulatorGraphics) {
         graphics = next
-        graphicsStore?.save(next)
+        save(SavedSetting.Graphics) { graphicsStore?.save(next) }
+    }
+
+    var appearance by mutableStateOf(appearanceStore?.load() ?: Appearance.System); private set
+    fun changeAppearance(next: Appearance) {
+        appearance = next
+        save(SavedSetting.Appearance) { appearanceStore?.save(next) }
+    }
+
+    /** Runs [write], which saves [setting] for the next launch; a full disk or read-only folder only loses the saved copy. */
+    private fun save(setting: SavedSetting, write: () -> Unit) {
+        try { write() } catch (e: Exception) {
+            logs?.record("Could not save the ${setting.name.lowercase()} setting", e)
+            notifyFailure(FailedOperation.SaveSetting(setting))
+        }
     }
 
 

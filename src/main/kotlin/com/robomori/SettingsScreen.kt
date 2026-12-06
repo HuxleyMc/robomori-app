@@ -29,6 +29,7 @@ import com.robomori.iconography.*
 
 sealed class SettingsSection(val title: String, val id: String) {
     data object License : SettingsSection("Your License", "License")
+    data object Appearance : SettingsSection("Appearance", "Appearance")
     data object Images : SettingsSection("Platforms", "Images")
     data object Storage : SettingsSection("SDK Locations", "Storage")
     data object Media : SettingsSection("Camera & Microphone", "Media")
@@ -64,11 +65,12 @@ fun SettingsScreen(state: AppState, topInset: Dp) {
                 }
             }
             Spacer(Modifier.height(16.dp))
-            (listOf(SettingsSection.License, SettingsSection.Storage, SettingsSection.Images, SettingsSection.CommandLine, SettingsSection.Media, SettingsSection.Graphics, SettingsSection.Network,
+            (listOf(SettingsSection.License, SettingsSection.Appearance, SettingsSection.Storage, SettingsSection.Images, SettingsSection.CommandLine, SettingsSection.Media, SettingsSection.Graphics, SettingsSection.Network,
                 SettingsSection.Updates, SettingsSection.Logs) + listOfNotNull(SettingsSection.Debug.takeIf { developmentBuild }))
                 .forEach { section ->
                     val icon = when (section) {
                         SettingsSection.License -> Icons.Key
+                        SettingsSection.Appearance -> Icons.Contrast
                         SettingsSection.Images -> Icons.Android
                         SettingsSection.Storage -> Icons.Cog6Tooth
                         SettingsSection.Media -> Icons.Camera
@@ -102,6 +104,7 @@ fun SettingsScreen(state: AppState, topInset: Dp) {
         pages.SaveableStateProvider(state.settingsSection.id) {
             when (state.settingsSection) {
                 SettingsSection.License -> LicensePage(state.license, state::manageLicense) { state.purchaseLicense(BuySource.Settings) }
+                SettingsSection.Appearance -> AppearancePage(state)
                 SettingsSection.Images -> AndroidImagesPage(state)
                 SettingsSection.Storage -> SdkLocationsPage(state)
                 SettingsSection.Media -> EmulatorMediaPage(state)

@@ -10,7 +10,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.zIndex
-import androidx.compose.ui.graphics.Color
+import com.robomori.theme.RobomoriTheme
 import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
@@ -73,14 +73,14 @@ fun AppScaffold(
     val trailingWidth = if (!showSidebars) 0.dp else with(LocalDensity.current) { trailingSidebarState?.offset?.toDp() ?: 0.dp }
     val startActionsWidth = maxOf(sidebarWidth, if (topInset > 0.dp) 152.dp else 80.dp)
     val titleClearanceWidth = maxOf(sidebarWidth, if (topInset > 0.dp) 98.dp else 80.dp)
-    BoxWithConstraints(modifier.fillMaxSize().background(Color(0xFFF1F1F1))) {
+    BoxWithConstraints(modifier.fillMaxSize().background(RobomoriTheme.colors.shelfBackground)) {
         val windowWidth = maxWidth
         val windowHeight = maxHeight
         // The device keeps at least this much room beside the trailing sidebar.
         val trailingMaxWidth = minOf(windowWidth - sidebarWidth - 320.dp, trailingSidebarMaxWidth).coerceAtLeast(TrailingMinWidth)
         val trailingPanelWidth = (trailingFixedWidth ?: (windowWidth * trailingFraction)).coerceIn(TrailingMinWidth, trailingMaxWidth)
         Box(Modifier.fillMaxSize().padding(start = sidebarWidth, end = trailingWidth)
-            .background(Color.White)
+            .background(RobomoriTheme.colors.windowBackground)
             .clipToBounds()
             .padding(top = if (title != null) 0.dp else contentTopInset)) {
             Column(Modifier.fillMaxSize()) {
@@ -99,7 +99,7 @@ fun AppScaffold(
         }
         if (showSidebars && sidebarPinned) {
             Box(Modifier.width(fullSidebarWidth).fillMaxHeight()
-                .border(1.dp, Color(0xFFD6D6D6), listOf(BorderSide.End))) { sidebar(headerHeight) }
+                .border(1.dp, RobomoriTheme.colors.shelfBorder, listOf(BorderSide.End))) { sidebar(headerHeight) }
         } else if (showSidebars) UnstyledDrawer(
             state = sidebarState,
             placement = DrawerPlacement.Start,
@@ -111,7 +111,7 @@ fun AppScaffold(
         ) {
             Viewport<Boolean>(Modifier.fillMaxSize()) {
                 Panel(Modifier.width(leadingWidth).fillMaxHeight()
-                    .border(1.dp, Color(0xFFD6D6D6), listOf(BorderSide.End))) { sidebar(headerHeight) }
+                    .border(1.dp, RobomoriTheme.colors.shelfBorder, listOf(BorderSide.End))) { sidebar(headerHeight) }
             }
         }
         if (showSidebars && !sidebarPinned) SidebarResizeHandle(sidebarState, leadingWidth, { leadingWidth = it; onSidebarWidthChange(it) },
@@ -128,7 +128,7 @@ fun AppScaffold(
             ) {
                 Viewport<Boolean>(Modifier.fillMaxSize()) {
                     Panel(Modifier.width(trailingPanelWidth).fillMaxHeight()
-                        .border(1.dp, Color(0xFFD6D6D6), listOf(BorderSide.Start))) {
+                        .border(1.dp, RobomoriTheme.colors.shelfBorder, listOf(BorderSide.Start))) {
                         trailingSidebar(headerHeight)
                     }
                 }

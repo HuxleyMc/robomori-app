@@ -84,6 +84,7 @@ internal object PagePath {
 
     fun of(section: SettingsSection) = "/settings/" + when (section) {
         SettingsSection.License -> "license"
+        SettingsSection.Appearance -> "appearance"
         SettingsSection.Images -> "platforms"
         SettingsSection.Storage -> "sdk-locations"
         SettingsSection.Media -> "camera-microphone"

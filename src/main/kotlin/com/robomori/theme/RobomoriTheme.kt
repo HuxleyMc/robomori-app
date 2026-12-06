@@ -8,6 +8,8 @@ import androidx.compose.foundation.interaction.InteractionSource
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.node.DelegatableNode
 
+import androidx.compose.foundation.LocalScrollbarStyle
+import androidx.compose.foundation.defaultScrollbarStyle
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
@@ -16,7 +18,7 @@ import com.robomori.HostOs
 import com.composeunstyled.LocalContentColor
 import com.composeunstyled.LocalTextStyle
 
-// Light everywhere except the onboarding, which applies the dark scheme.
+// Light or dark as the person chooses in Settings → Appearance; the onboarding and trial screen are always dark.
 private val AppTheme = buildTheme {
     name = "Robomori"
     // Controls show their own pressed and hovered states.
@@ -31,6 +33,11 @@ private val AppTheme = buildTheme {
         textSelectionColors = DarkColors.textSelectionColors
     }
 }
+
+private val DarkScrollbarStyle = defaultScrollbarStyle().copy(
+    unhoverColor = androidx.compose.ui.graphics.Color.White.copy(alpha = .16f),
+    hoverColor = androidx.compose.ui.graphics.Color.White.copy(alpha = .45f),
+)
 
 /** Draws nothing when pressed or hovered. */
 private object NoIndication : IndicationNodeFactory {
@@ -49,14 +56,14 @@ object RobomoriTheme {
     // Inherit content color from surrounding controls, including selected and disabled states.
     val contentColor @Composable get() = LocalContentColor.current
 
-    /** Applies the theme to [content]. [dark] uses the dark colors, for any part of the UI such as the onboarding. */
+    /** Applies the theme to [content]. [dark] uses the dark colors, for the whole app or any part of it such as the onboarding. */
     @Composable
-    operator fun invoke(dark: Boolean = false, content: @Composable () -> Unit) {
-        AppTheme(if (dark) ColorScheme.Dark else ColorScheme.Light) { Themed(content) }
+    operator fun invoke(dark: Boolean, content: @Composable () -> Unit) {
+        AppTheme(if (dark) ColorScheme.Dark else ColorScheme.Light) { Themed(dark, content) }
     }
 
     @Composable
-    private fun Themed(content: @Composable () -> Unit) {
+    private fun Themed(dark: Boolean, content: @Composable () -> Unit) {
         val density = LocalDensity.current.density
         val overscrollFactory = if (HostOs.detect() == HostOs.MAC) {
             remember(density) { MacOverscrollFactory(density) }
@@ -67,6 +74,8 @@ object RobomoriTheme {
             LocalMacOverscrollFactory provides overscrollFactory,
             LocalTextStyle provides typography.body,
             LocalContentColor provides colors.text,
+            // The default thumbs are black, which doesn't show on the dark colors.
+            LocalScrollbarStyle provides if (dark) DarkScrollbarStyle else defaultScrollbarStyle(),
             content = content,
         )
     }
